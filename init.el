@@ -1,4 +1,6 @@
 ;; init.el
+
+;; custom-file registration
 (setq custom-file (expand-file-name "custom-file.el" user-emacs-directory))
 
 (add-to-list 'load-path
@@ -10,11 +12,12 @@
 
 (when (and (display-graphic-p)
            (member "IBM Plex Mono" (font-family-list)))
-  (set-face-attribute 'default nil :font "IBM Plex Mono" :height 160))
+  (set-face-attribute 'default nil :font "IBM Plex Mono" :height (if (boundp 'custom-font-size) custom-font-size 160)))
 
 (menu-bar-mode 0)
 (scroll-bar-mode 0)
 (tool-bar-mode 0)
+(add-to-list 'default-frame-alist '(undecorated . t))
 
 (show-paren-mode 1)
 (setq show-paren-delay 0)
@@ -23,17 +26,19 @@
 
 (load-theme 'modus-vivendi)
 
-;; (ido-mode -1)
-;; (ido-everywhere -1)
-;; (fido-mode -1)
-;; (fido-vertical-mode -1)
-
 (which-key-mode 1)
 
 ;; Editing
 
 (setq-default sentence-end-double-space nil)
 (setq-local buffer-save-without-query t)
+(setq compilation-ask-about-save nil)
+
+(use-package diff-hl
+  :ensure t
+  :config
+  (global-diff-hl-mode)
+  (diff-hl-flydiff-mode 1))
 
 (add-hook 'prog-mode-hook
           (lambda ()
@@ -43,6 +48,14 @@
 	    (setq-local truncate-lines nil)))
 (add-hook 'prog-mode-hook #'display-line-numbers-mode)
 (column-number-mode 1)
+
+(with-eval-after-load 'compile
+  (add-to-list
+   'compilation-error-regexp-alist-alist
+   '(rustc
+     "^[[:space:]]*\\(?:-->\\|:::\\)[[:space:]]+\\(.+\\):\\([0-9]+\\):\\([0-9]+\\)"
+     1 2 3))
+  (add-to-list 'compilation-error-regexp-alist 'rustc))
 
 ;; history
 
