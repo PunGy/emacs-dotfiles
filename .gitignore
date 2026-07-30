@@ -1,0 +1,30 @@
+# Packages and generated native code
+/elpa/
+/eln-cache/
+/tree-sitter/
+*.elc
+*.eln
+
+# Machine-local configuration and Customize output
+/local.el
+/custom-file.el
+
+# Emacs session and package state
+/auto-save-list/
+/transient/
+/history
+/recentf
+/places
+/projects
+/ido.last
+/bookmarks
+/tramp
+/network-security.data
+/url/
+/eshell/history
+
+# Editor and operating-system litter
+*~
+\#*\#
+.\#*
+.DS_Store

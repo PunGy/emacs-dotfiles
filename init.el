@@ -1,0 +1,163 @@
+;; init.el
+(setq custom-file (expand-file-name "custom-file.el" user-emacs-directory))
+
+(add-to-list 'load-path
+	     (expand-file-name "lisp" user-emacs-directory))
+
+;; Machine-specific paths and settings belong in local.el.  The file is
+;; deliberately not tracked; see local.el.example.
+(load (expand-file-name "local.el" user-emacs-directory) 'noerror 'nomessage)
+
+(when (and (display-graphic-p)
+           (member "IBM Plex Mono" (font-family-list)))
+  (set-face-attribute 'default nil :font "IBM Plex Mono" :height 160))
+
+(menu-bar-mode 0)
+(scroll-bar-mode 0)
+(tool-bar-mode 0)
+
+(show-paren-mode 1)
+(setq show-paren-delay 0)
+
+(setq display-line-numbers-type 'relative)
+
+(load-theme 'modus-vivendi)
+
+;; (ido-mode -1)
+;; (ido-everywhere -1)
+;; (fido-mode -1)
+;; (fido-vertical-mode -1)
+
+(which-key-mode 1)
+
+;; Editing
+
+(setq-default sentence-end-double-space nil)
+(setq-local buffer-save-without-query t)
+
+(add-hook 'prog-mode-hook
+          (lambda ()
+            (setq-local truncate-lines t)))
+(add-hook 'text-mode-hook
+	  (lambda ()
+	    (setq-local truncate-lines nil)))
+(add-hook 'prog-mode-hook #'display-line-numbers-mode)
+(column-number-mode 1)
+
+;; history
+
+(savehist-mode 1)
+(save-place-mode 1)
+(recentf-mode 1)
+
+(setq history-delete-duplicates t
+      recentf-max-saved-items 200
+      enable-recursive-minibuffers t)
+
+(when (fboundp 'minibuffer-depth-indicate-mode)
+  (minibuffer-depth-indicate-mode 1))
+
+;; Packages
+
+(require 'package)
+(setq package-archives
+      '(("gnu"    . "https://elpa.gnu.org/packages/")
+        ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+        ("melpa"  . "https://melpa.org/packages/")))
+(package-initialize)
+
+(defconst my/package-list
+  '(consult magit marginalia orderless reverse-im vertico)
+  "Packages that must be installed for this configuration.")
+
+;; Bootstrap a fresh clone.  Refreshing is intentionally done only when at
+;; least one declared package is missing.
+(when (seq-some (lambda (package)
+                  (not (package-installed-p package)))
+                my/package-list)
+  (package-refresh-contents)
+  (dolist (package my/package-list)
+    (unless (package-installed-p package)
+      (package-install package))))
+
+(use-package vertico
+  :config
+  (vertico-mode 1))
+(use-package marginalia
+  :config
+  (marginalia-mode 1))
+(use-package consult)
+(use-package orderless
+  :custom
+  (completion-styles '(orderless basic)))
+
+(use-package reverse-im
+  :custom
+  (reverse-im-input-methods '("russian-computer"))
+  :config
+  (reverse-im-mode t))
+
+(use-package magit
+  :bind ("C-x g" . magit-status))
+
+(setq treesit-language-source-alist
+      '((c
+         "https://github.com/tree-sitter/tree-sitter-c")
+        (rust
+         "https://github.com/tree-sitter/tree-sitter-rust")
+        (typescript
+         "https://github.com/tree-sitter/tree-sitter-typescript"
+         nil
+         "typescript/src")
+        (tsx
+         "https://github.com/tree-sitter/tree-sitter-typescript"
+         nil
+         "tsx/src")))
+
+(add-to-list 'major-mode-remap-alist
+             '(c-mode . c-ts-mode))
+
+(add-to-list 'auto-mode-alist
+             '("\\.rs\\'" . rust-ts-mode))
+
+(add-to-list 'auto-mode-alist
+             '("\\.ts\\'" . typescript-ts-mode))
+
+(add-to-list 'auto-mode-alist
+             '("\\.tsx\\'" . tsx-ts-mode))
+
+(dolist (hook '(c-ts-mode-hook
+                rust-ts-mode-hook
+                typescript-ts-mode-hook
+                tsx-ts-mode-hook))
+  (add-hook hook #'eglot-ensure))
+
+;;; Eglot
+
+(setq eglot-send-changes-idle-time 0.5) ; Default is 0.5, set higher (e.g., 1.0) if typing feels sluggish
+(setq eglot-events-buffer-size 0)       ; Disables background event logging completely
+
+(setq eldoc-echo-area-use-multiline-p nil) ; Prevents Eldoc from resizing windows while typing
+(global-eldoc-mode -1)
+(global-set-key (kbd "C-h .") #'eldoc) ;; Bind manual call to C-h .
+
+(with-eval-after-load 'eglot
+  (define-key eglot-mode-map (kbd "C-h t") #'eglot-find-typeDefinition)
+  (define-key eglot-mode-map (kbd "C-c a") #'eglot-code-actions)
+  (define-key eglot-mode-map (kbd "C-c f") #'eglot-format-buffer)
+  (define-key eglot-mode-map (kbd "C-c n") #'flymake-goto-next-error)
+  (define-key eglot-mode-map (kbd "C-c p") #'flymake-goto-prev-error)
+  (define-key eglot-mode-map (kbd "C-c d") #'flymake-show-buffer-diagnostics))
+
+;;; misc
+
+(global-auto-revert-mode 1)
+
+(setq make-backup-files nil)
+(setq auto-save-default nil)
+(setq create-lockfiles nil)
+
+(setq global-auto-revert-non-file-buffers t ; Refresh Dired too
+      auto-revert-verbose nil)
+
+(load custom-file 'noerror 'nomessage)
