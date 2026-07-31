@@ -162,6 +162,22 @@
   (define-key eglot-mode-map (kbd "C-c p") #'flymake-goto-prev-error)
   (define-key eglot-mode-map (kbd "C-c d") #'flymake-show-buffer-diagnostics))
 
+;;; Custom functions
+
+(defun kill-other-buffers ()
+  "Kill all buffers except the current one"
+  (interactive)
+  (mapc 'kill-buffer
+	(delq (current-buffer)
+	      (seq-filter 'buffer-file-name (buffer-list)))))
+
+(defun kill-all-buffers ()
+  "Kill all buffers except the current one, including meta-one"
+  (interactive)
+  (mapc 'kill-buffer
+	(delq (current-buffer)
+	      (buffer-list)))))
+
 ;;; misc
 
 (global-auto-revert-mode 1)
