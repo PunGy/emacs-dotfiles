@@ -80,7 +80,7 @@
 (package-initialize)
 
 (defconst my/package-list
-  '(consult magit marginalia orderless reverse-im vertico)
+  '(consult denote magit marginalia orderless pdf-tools reverse-im vertico)
   "Packages that must be installed for this configuration.")
 
 ;; Bootstrap a fresh clone.  Refreshing is intentionally done only when at
@@ -103,6 +103,26 @@
 (use-package orderless
   :custom
   (completion-styles '(orderless basic)))
+
+;; Notes and documents
+
+(use-package denote
+  :hook (dired-mode . denote-dired-mode)
+  :bind
+  (("C-c n n" . denote)
+   ("C-c n r" . denote-rename-file)
+   ("C-c n l" . denote-link)
+   ("C-c n b" . denote-backlinks)
+   ("C-c n d" . denote-dired)
+   ("C-c n g" . denote-grep))
+  :custom
+  (denote-directory (expand-file-name "~/Documents/notes/"))
+  :config
+  (denote-rename-buffer-mode 1))
+
+(use-package pdf-tools
+  :init
+  (pdf-loader-install))
 
 (use-package reverse-im
   :custom
@@ -176,7 +196,7 @@
   (interactive)
   (mapc 'kill-buffer
 	(delq (current-buffer)
-	      (buffer-list)))))
+	      (buffer-list))))
 
 ;;; misc
 
