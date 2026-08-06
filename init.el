@@ -24,7 +24,43 @@
 
 (setq display-line-numbers-type 'relative)
 
-(load-theme 'modus-vivendi)
+(require 'subr-x)
+
+(defconst my/theme-directory
+  (expand-file-name "theme" (or (getenv "XDG_CONFIG_HOME") "~/.config")))
+(defconst my/theme-state-file (expand-file-name "current" my/theme-directory))
+
+(defun my/current-theme-variant ()
+  "Return the desktop theme variant selected by `set-theme`."
+  (if (and (file-readable-p my/theme-state-file)
+           (string= (string-trim
+                     (with-temp-buffer
+                       (insert-file-contents my/theme-state-file)
+                       (buffer-string)))
+                    "light"))
+      'light
+    'dark))
+
+(defun my/apply-system-theme ()
+  "Apply the Modus theme matching the current desktop variant."
+  (let ((theme (if (eq (my/current-theme-variant) 'light)
+                   'modus-operandi
+                 'modus-vivendi)))
+    (unless (memq theme custom-enabled-themes)
+      (mapc #'disable-theme custom-enabled-themes)
+      (load-theme theme t))))
+
+(my/apply-system-theme)
+
+;; Watch the state directory rather than the file itself because `set-theme`
+;; replaces the state file atomically.
+(require 'filenotify)
+(defvar my/theme-file-watch
+  (when (file-directory-p my/theme-directory)
+    (file-notify-add-watch
+     my/theme-directory '(change attribute-change)
+     (lambda (_event)
+       (run-with-idle-timer 0.1 nil #'my/apply-system-theme)))))
 
 (which-key-mode 1)
 
@@ -33,6 +69,8 @@
 (setq-default sentence-end-double-space nil)
 (setq-local buffer-save-without-query t)
 (setq compilation-ask-about-save nil)
+
+(editorconfig-mode 1)
 
 (use-package diff-hl
   :ensure t
@@ -80,7 +118,7 @@
 (package-initialize)
 
 (defconst my/package-list
-  '(consult denote magit marginalia orderless pdf-tools reverse-im vertico)
+  '(consult denote magit marginalia orderless pdf-tools markdown-mode reverse-im vertico olivetti corfu)
   "Packages that must be installed for this configuration.")
 
 ;; Bootstrap a fresh clone.  Refreshing is intentionally done only when at
@@ -104,6 +142,15 @@
   :custom
   (completion-styles '(orderless basic)))
 
+;; Auto completion example
+(use-package corfu
+  :custom
+  (corfu-auto nil)
+  :bind
+  (("M-/" . completion-at-point))
+  :init
+  (global-corfu-mode))
+
 ;; Notes and documents
 
 (use-package denote
@@ -116,13 +163,41 @@
    ("C-c n d" . denote-dired)
    ("C-c n g" . denote-grep))
   :custom
-  (denote-directory (expand-file-name "~/Documents/notes/"))
+  (denote-directory (expand-file-name "~/Documents/docs/"))
   :config
   (denote-rename-buffer-mode 1))
 
 (use-package pdf-tools
   :init
   (pdf-loader-install))
+
+(use-package markdown-mode
+  :mode ("README\\.md\\'" . gfm-mode)
+  :init (setq markdown-command "multimarkdown")
+  :bind (:map markdown-mode-map
+              ("C-c C-e" . markdown-do)))
+
+(setq org-todo-keywords
+      '((sequence "NEXT(n)" "TODO(t)" "WAIT(w@)"
+		  "|" "DONE(d!)" "CANCELLED(c@)")))
+
+(add-hook 'org-mode-hook 'org-latex-preview-mode)
+
+(use-package jinx
+  :ensure t
+  :hook (hook-mode . global-jinx-mode)
+  :custom
+  ;; configure jinx to check both Russian and US English simultaneously
+  (jinx-languages "en_US ru_RU")
+  :bind (("M-$" . jinx-correct)
+         ("C-M-$" . jinx-languages)))
+
+
+;; ETC
+
+(use-package kdl-ts-mode
+  :vc (:url "https://github.com/dataphract/kdl-ts-mode")
+  :mode "\\.kdl\\'")
 
 (use-package reverse-im
   :custom
@@ -145,7 +220,9 @@
         (tsx
          "https://github.com/tree-sitter/tree-sitter-typescript"
          nil
-         "tsx/src")))
+         "tsx/src")
+	(kdl
+	 "https://github.com/tree-sitter-grammars/tree-sitter-kdl")))
 
 (add-to-list 'major-mode-remap-alist
              '(c-mode . c-ts-mode))
@@ -169,6 +246,10 @@
 
 (setq eglot-send-changes-idle-time 0.5) ; Default is 0.5, set higher (e.g., 1.0) if typing feels sluggish
 (setq eglot-events-buffer-size 0)       ; Disables background event logging completely
+
+;; Eldoc is intentionally manual below, so show the most severe diagnostic on
+;; each affected line instead of relying only on subtle underlines/tooltips.
+(setq flymake-show-diagnostics-at-end-of-line 'short)
 
 (setq eldoc-echo-area-use-multiline-p nil) ; Prevents Eldoc from resizing windows while typing
 (global-eldoc-mode -1)
