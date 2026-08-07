@@ -48,7 +48,9 @@
                  'modus-vivendi)))
     (unless (memq theme custom-enabled-themes)
       (mapc #'disable-theme custom-enabled-themes)
-      (load-theme theme t))))
+      (load-theme theme t)
+      (when (fboundp 'my/refresh-org-latex-previews)
+        (my/refresh-org-latex-previews)))))
 
 (my/apply-system-theme)
 
@@ -118,18 +120,51 @@
 (package-initialize)
 
 (defconst my/package-list
-  '(consult denote magit marginalia orderless pdf-tools markdown-mode reverse-im vertico olivetti corfu)
+  '((org . "9.8")
+    auctex consult corfu denote jinx magit marginalia markdown-mode
+    olivetti orderless org-fragtog pdf-tools reverse-im vertico)
   "Packages that must be installed for this configuration.")
 
+(defun my/package-name (package)
+  "Return the package name from PACKAGE, which may include a version."
+  (if (consp package) (car package) package))
+
+(defun my/package-min-version (package)
+  "Return PACKAGE's minimum version as a version list, or nil."
+  (when (consp package)
+    (version-to-list (cdr package))))
+
+(defun my/package-installed-p (package)
+  "Return non-nil when PACKAGE is installed at its requested version."
+  (package-installed-p (my/package-name package)
+                       (my/package-min-version package)))
+
+(defun my/package-install (package)
+  "Install PACKAGE, honoring a minimum version when one is specified."
+  (let* ((name (my/package-name package))
+         (candidate
+          (and (consp package)
+               (cadr (assq name package-archive-contents)))))
+    (when (and (consp package)
+               (or (not candidate)
+                   (not (version-list-<=
+                         (my/package-min-version package)
+                         (package-desc-version candidate)))))
+      (error "No archive version of %s satisfies %s"
+             name (cdr package)))
+    ;; Passing the archive descriptor is required to upgrade a package that
+    ;; is bundled with Emacs, such as Org.
+    (package-install (or candidate name))))
+
 ;; Bootstrap a fresh clone.  Refreshing is intentionally done only when at
-;; least one declared package is missing.
+;; least one declared package is missing or below its minimum version.
 (when (seq-some (lambda (package)
-                  (not (package-installed-p package)))
+                  (not (my/package-installed-p package)))
                 my/package-list)
   (package-refresh-contents)
   (dolist (package my/package-list)
-    (unless (package-installed-p package)
-      (package-install package))))
+    (unless (my/package-installed-p package)
+      (my/package-install package))))
 
 (use-package vertico
   :config
@@ -142,7 +177,7 @@
   :custom
   (completion-styles '(orderless basic)))
 
-;; Auto completion example
+;; Completion is deliberately manual: `M-/' opens Corfu on demand.
 (use-package corfu
   :custom
   (corfu-auto nil)
@@ -177,15 +212,128 @@
   :bind (:map markdown-mode-map
               ("C-c C-e" . markdown-do)))
 
-(setq org-todo-keywords
-      '((sequence "NEXT(n)" "TODO(t)" "WAIT(w@)"
-		  "|" "DONE(d!)" "CANCELLED(c@)")))
+(defun my/tex-file-available-p (file)
+  "Return non-nil when kpsewhich can find the TeX FILE."
+  (and (executable-find "kpsewhich")
+       (eq 0 (call-process "kpsewhich" nil nil nil file))))
 
-(add-hook 'org-mode-hook 'org-latex-preview-mode)
+(defun my/org-select-latex-preview-process ()
+  "Return the XeLaTeX/SVG Org preview process when it is usable."
+  (when (and (seq-every-p
+              #'my/tex-file-available-p
+              '("article.cls" "color.sty" "amsmath.sty" "fontspec.sty"
+                "graphicx.sty" "ulem.sty"))
+             (executable-find "xelatex")
+             (executable-find "dvisvgm")
+             (assq 'xelatex org-preview-latex-process-alist))
+    'xelatex))
+
+(defvar my/org-latex-preview-process nil
+  "The available process used for Org LaTeX previews.")
+
+(defun my/org-enable-fragtog ()
+  "Enable automatic fragment toggling when LaTeX preview is available."
+  (when my/org-latex-preview-process
+    (org-fragtog-mode 1)))
+
+(defun my/refresh-org-latex-previews ()
+  "Recreate visible Org LaTeX previews after a theme change."
+  (when my/org-latex-preview-process
+    (dolist (buffer (buffer-list))
+      (with-current-buffer buffer
+        (when (and (derived-mode-p 'org-mode)
+                   (org-clear-latex-preview))
+          (org-latex-preview '(16)))))))
+
+(use-package org
+  :hook ((org-mode . org-indent-mode)
+         (org-mode . visual-line-mode)
+         (org-mode . my/org-enable-fragtog))
+  :custom
+  (org-highlight-latex-and-related '(native))
+  (org-preview-latex-image-directory
+   (expand-file-name "emacs/org-latex/"
+                     (or (getenv "XDG_CACHE_HOME") "~/.cache")))
+  (org-todo-keywords
+   '((sequence "NEXT(n)" "TODO(t)" "WAIT(w@)"
+               "|" "DONE(d!)" "CANCELLED(c@)")))
+  :config
+  (setf (plist-get org-format-latex-options :foreground) 'default
+        (plist-get org-format-latex-options :background) "Transparent"
+        (plist-get org-format-latex-options :scale) 1.25)
+  (setq my/org-latex-preview-process
+        (my/org-select-latex-preview-process)
+        org-startup-with-latex-preview
+        (and my/org-latex-preview-process t))
+  (when my/org-latex-preview-process
+    (setq org-preview-latex-default-process
+          my/org-latex-preview-process)))
+
+(use-package org-fragtog
+  :after org
+  :commands org-fragtog-mode)
+
+;; `ox-latex' automatically prefers latexmk when it is installed.
+(use-package ox-latex
+  :ensure nil
+  :after org
+  :custom
+  (org-latex-compiler "xelatex"))
+
+(use-package olivetti
+  :hook (org-mode . olivetti-mode)
+  :custom
+  (olivetti-body-width 100))
+
+(defun my/latex-enable-flymake ()
+  "Enable ChkTeX diagnostics when the executable is installed."
+  (when (executable-find "chktex")
+    (flymake-mode 1)))
+
+(use-package auctex
+  :defer t
+  :mode ("\\.tex\\'" . LaTeX-mode)
+  :hook ((LaTeX-mode . turn-on-reftex)
+         (LaTeX-mode . my/latex-enable-flymake))
+  :custom
+  (TeX-auto-save t)
+  (TeX-parse-self t)
+  (TeX-engine 'xetex)
+  (TeX-PDF-mode t)
+  (TeX-source-correlate-mode t)
+  (TeX-source-correlate-start-server t)
+  (TeX-view-program-selection '((output-pdf "PDF Tools")))
+  (reftex-plug-into-AUCTeX t)
+  :config
+  (add-hook 'TeX-after-compilation-finished-functions
+            #'TeX-revert-document-buffer))
+
+(defun my/jinx-available-p ()
+  "Return non-nil when Jinx's native Enchant module is usable.
+
+Jinx can either load an already compiled module or compile one when a C
+compiler, pkg-config, and the Enchant development files are available."
+  (and module-file-suffix
+       (or (locate-library
+            (file-name-with-extension "jinx-mod" module-file-suffix) t)
+           (and (seq-some #'executable-find '("gcc" "clang" "cc"))
+                (executable-find "pkg-config")
+                (let ((status
+                       (call-process "pkg-config" nil nil nil
+                                     "--exists" "enchant-2")))
+                  (and (integerp status) (zerop status)))))))
+
+(defun my/enable-jinx ()
+  "Enable Jinx without allowing a native-module error to abort major mode."
+  (condition-case err
+      (jinx-mode 1)
+    (error
+     (setq jinx-mode nil)
+     (message "Jinx disabled: %s" (error-message-string err)))))
 
 (use-package jinx
-  :ensure t
-  :hook (hook-mode . global-jinx-mode)
+  :if (my/jinx-available-p)
+  :hook (text-mode . my/enable-jinx)
   :custom
   ;; configure jinx to check both Russian and US English simultaneously
   (jinx-languages "en_US ru_RU")
