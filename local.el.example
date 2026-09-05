@@ -10,4 +10,6 @@
 ;;   (add-to-list 'exec-path homebrew-bin)
 ;;   (setenv "PATH" (concat homebrew-bin path-separator (getenv "PATH"))))
 
+(setq custom-font-size 140)
+
 ;;; local.el.example ends here

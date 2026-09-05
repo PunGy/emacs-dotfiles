@@ -122,7 +122,7 @@
 (defconst my/package-list
   '((org . "9.8")
     auctex consult corfu denote jinx magit marginalia markdown-mode
-    olivetti orderless org-fragtog pdf-tools rescript-mode reverse-im vertico)
+    olivetti orderless org-fragtog pdf-tools rescript-mode reverse-im vertico exec-path-from-shell)
   "Packages that must be installed for this configuration.")
 
 (defun my/package-name (package)
@@ -185,6 +185,10 @@
   (("M-/" . completion-at-point))
   :init
   (global-corfu-mode))
+
+(use-package exec-path-from-shell
+  :init
+  (exec-path-from-shell-initialize))
 
 ;; Notes and documents
 
@@ -375,6 +379,8 @@ compiler, pkg-config, and the Enchant development files are available."
          "tsx/src")
 	(rescript
 	 "https://github.com/rescript-lang/tree-sitter-rescript")
+	(go
+	 "https://github.com/tree-sitter/tree-sitter-go")
 	(kdl
 	 "https://github.com/tree-sitter-grammars/tree-sitter-kdl")))
 
@@ -389,11 +395,14 @@ compiler, pkg-config, and the Enchant development files are available."
 
 (add-to-list 'auto-mode-alist
              '("\\.tsx\\'" . tsx-ts-mode))
+(add-to-list 'auto-mode-alist
+             '("\\.go\\'" . go-ts-mode))
 
 (dolist (hook '(c-ts-mode-hook
                 rust-ts-mode-hook
                 typescript-ts-mode-hook
-                tsx-ts-mode-hook))
+                tsx-ts-mode-hook
+		go-ts-mode-hook))
   (add-hook hook #'eglot-ensure))
 
 ;;; Eglot
@@ -403,7 +412,13 @@ compiler, pkg-config, and the Enchant development files are available."
 
 ;; Eldoc is intentionally manual below, so show the most severe diagnostic on
 ;; each affected line instead of relying only on subtle underlines/tooltips.
-(setq flymake-show-diagnostics-at-end-of-line 'short)
+(setq flymake-show-diagnostics-at-end-of-line nil)
+(defun toogle-line-diagnostics ()
+  interactive
+  (setq flymake-show-diagnostics-at-end-of-line
+	(if flymake-show-diagnostics-at-end-of-line
+	    nil
+	    'short)))
 
 (setq eldoc-echo-area-use-multiline-p nil) ; Prevents Eldoc from resizing windows while typing
 (global-eldoc-mode -1)
