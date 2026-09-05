@@ -122,7 +122,7 @@
 (defconst my/package-list
   '((org . "9.8")
     auctex consult corfu denote jinx magit marginalia markdown-mode
-    olivetti orderless org-fragtog pdf-tools reverse-im vertico)
+    olivetti orderless org-fragtog pdf-tools rescript-mode reverse-im vertico)
   "Packages that must be installed for this configuration.")
 
 (defun my/package-name (package)
@@ -347,6 +347,10 @@ compiler, pkg-config, and the Enchant development files are available."
   :vc (:url "https://github.com/dataphract/kdl-ts-mode")
   :mode "\\.kdl\\'")
 
+(use-package rescript-ts-mode
+  :mode "\\.resi?\\'"
+  :hook (rescript-ts-mode . eglot-ensure))
+
 (use-package reverse-im
   :custom
   (reverse-im-input-methods '("russian-computer"))
@@ -369,6 +373,8 @@ compiler, pkg-config, and the Enchant development files are available."
          "https://github.com/tree-sitter/tree-sitter-typescript"
          nil
          "tsx/src")
+	(rescript
+	 "https://github.com/rescript-lang/tree-sitter-rescript")
 	(kdl
 	 "https://github.com/tree-sitter-grammars/tree-sitter-kdl")))
 
@@ -404,6 +410,9 @@ compiler, pkg-config, and the Enchant development files are available."
 (global-set-key (kbd "C-h .") #'eldoc) ;; Bind manual call to C-h .
 
 (with-eval-after-load 'eglot
+  (add-to-list 'eglot-server-programs
+               '((rescript-ts-mode :language-id "rescript")
+                 . ("rescript-language-server" "--stdio")))
   (define-key eglot-mode-map (kbd "C-h t") #'eglot-find-typeDefinition)
   (define-key eglot-mode-map (kbd "C-c a") #'eglot-code-actions)
   (define-key eglot-mode-map (kbd "C-c f") #'eglot-format-buffer)
