@@ -1,3 +1,4 @@
+;; -*- lexical-binding: t; -*-
 ;; init.el
 
 ;; custom-file registration
@@ -355,6 +356,12 @@ compiler, pkg-config, and the Enchant development files are available."
   :mode "\\.resi?\\'"
   :hook (rescript-ts-mode . eglot-ensure))
 
+(use-package svelte-ts-mode
+  :vc (:url "https://github.com/leafOfTree/svelte-ts-mode"
+       :rev :newest)
+  :mode "\\.svelte\\'"
+  :hook (svelte-ts-mode . eglot-ensure))
+
 (use-package reverse-im
   :custom
   (reverse-im-input-methods '("russian-computer"))
@@ -369,6 +376,14 @@ compiler, pkg-config, and the Enchant development files are available."
          "https://github.com/tree-sitter/tree-sitter-c")
         (rust
          "https://github.com/tree-sitter/tree-sitter-rust")
+        (svelte
+         "https://github.com/tree-sitter-grammars/tree-sitter-svelte")
+        (javascript
+         "https://github.com/tree-sitter/tree-sitter-javascript")
+        (jsdoc
+         "https://github.com/tree-sitter/tree-sitter-jsdoc")
+        (css
+         "https://github.com/tree-sitter/tree-sitter-css")
         (typescript
          "https://github.com/tree-sitter/tree-sitter-typescript"
          nil
@@ -386,6 +401,22 @@ compiler, pkg-config, and the Enchant development files are available."
 
 (add-to-list 'major-mode-remap-alist
              '(c-mode . c-ts-mode))
+
+(defun my/c-disable-electric-indent ()
+  "Use manual C indentation with four-space Linux/K&R style."
+  (require 'eglot)
+  (electric-indent-local-mode -1)
+  ;; Eglot's on-type formatting is independent of Electric Indent.
+  (setq-local eglot-ignored-server-capabilities
+              (cons :documentOnTypeFormattingProvider
+                    (remq :documentOnTypeFormattingProvider
+                          eglot-ignored-server-capabilities)))
+  (c-ts-mode-set-style 'linux)
+  (setq-local c-ts-indent-offset 4
+              indent-tabs-mode nil
+              tab-width 4))
+
+(add-hook 'c-ts-mode-hook #'my/c-disable-electric-indent)
 
 (add-to-list 'auto-mode-alist
              '("\\.rs\\'" . rust-ts-mode))
@@ -426,6 +457,9 @@ compiler, pkg-config, and the Enchant development files are available."
 
 (with-eval-after-load 'eglot
   (add-to-list 'eglot-server-programs
+               '((svelte-ts-mode :language-id "svelte")
+                 . ("svelteserver" "--stdio")))
+  (add-to-list 'eglot-server-programs
                '((rescript-ts-mode :language-id "rescript")
                  . ("rescript-language-server" "--stdio")))
   (define-key eglot-mode-map (kbd "C-h t") #'eglot-find-typeDefinition)
@@ -454,6 +488,9 @@ compiler, pkg-config, and the Enchant development files are available."
 ;;; misc
 
 (global-auto-revert-mode 1)
+
+(setq gdb-many-windows t
+      gdb-show-main t)
 
 (setq make-backup-files nil)
 (setq auto-save-default nil)

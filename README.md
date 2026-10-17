@@ -6,7 +6,7 @@ machine-local settings are intentionally excluded.
 
 ## Requirements
 
-- Emacs 29 or newer (tree-sitter and `use-package` are built in)
+- Emacs 30.1 or newer (required by `svelte-ts-mode`)
 - Git, a C compiler, and the tools needed to build tree-sitter grammars
 - Language servers used by Eglot, installed separately on each machine
 - IBM Plex Mono is optional; Emacs falls back to its default font
@@ -43,6 +43,25 @@ M-x treesit-install-language-grammar
 Language servers are also external dependencies. For the currently configured
 languages, install the appropriate C, Rust, and TypeScript/TSX servers using
 the operating system's package manager.
+
+## Svelte
+
+`init.el` installs [svelte-ts-mode](https://github.com/leafOfTree/svelte-ts-mode)
+from Git using `use-package :vc`. Install the `svelte`, `javascript`, `typescript`,
+`jsdoc`, and `css` grammars with `M-x treesit-install-language-grammar` for
+highlighting and indentation in components and their embedded scripts and styles.
+Emacs 31 uses the JSDoc grammar when highlighting JavaScript.
+
+Install the Svelte language server in the same user-local prefix as ReScript:
+
+```sh
+npm install --global --prefix "$HOME/.local" svelte-language-server
+```
+
+Ensure `~/.local/bin` is on PATH (this configuration imports the shell PATH).
+Opening a `.svelte` file selects `svelte-ts-mode` and starts Eglot automatically.
+The existing shortcuts apply: `M-/` for completion, `M-.` for definitions,
+`C-c f` for formatting, `C-c a` for code actions, and `C-c d` for diagnostics.
 
 ## Reproducibility
 
