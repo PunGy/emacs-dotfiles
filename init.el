@@ -122,7 +122,7 @@
 
 (defconst my/package-list
   '((org . "9.8")
-    auctex consult corfu denote jinx magit marginalia markdown-mode
+    auctex consult corfu denote jinx kotlin-mode magit marginalia markdown-mode
     olivetti orderless org-fragtog pdf-tools rescript-mode reverse-im vertico exec-path-from-shell)
   "Packages that must be installed for this configuration.")
 
