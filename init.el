@@ -69,9 +69,30 @@
 
 ;; Editing
 
+(electric-indent-mode -1)
 (setq-default sentence-end-double-space nil)
 (setq-local buffer-save-without-query t)
 (setq compilation-ask-about-save nil)
+ 
+(defun my-newline-relative ()
+  "Insert a newline and align it with the previous nonblank line"
+  (interactive "*")
+  (newline)
+  (indent-relative-first-indent-point))
+
+;; (define-minor-mode my-relative-indent-mode
+;;   "use relative indentation for Return and Tab"
+;;   :keymap (define-keymap
+;; 	    "RET"      #'my-newline-relative
+;; 	    "<return>" #'my-newline-relative
+;; 	    "TAB"      #'indent-relative
+;; 	    "<tab>"    #'indent-relative))
+;; (define-globalized-minor-mode my-global-relative-indent-mode
+;;   my-relative-indent-mode
+;;   (lambda ()
+;;     (when (and buffer-file-name (not buffer-read-only))
+;;       (my-relative-indent-mode 1))))
+;; (my-global-relative-indent-mode 1)
 
 (editorconfig-mode 1)
 
@@ -96,7 +117,27 @@
    '(rustc
      "^[[:space:]]*\\(?:-->\\|:::\\)[[:space:]]+\\(.+\\):\\([0-9]+\\):\\([0-9]+\\)"
      1 2 3))
-  (add-to-list 'compilation-error-regexp-alist 'rustc))
+  (add-to-list 'compilation-error-regexp-alist 'rustc)
+  ;; ASan/LSan/UBSan stack frames end in file:line[:column], without the
+  ;; trailing colon that ordinary compiler diagnostics use.
+  (add-to-list
+   'compilation-error-regexp-alist-alist
+   '(c-sanitizer
+     "^[ \t]*#[0-9]+[ \t]+.*?[ \t]+\\([^ \t\n]+?\\):\\([0-9]+\\)\\(?::\\([0-9]+\\)\\)?[ \t]*$"
+     1 2 3))
+  (add-to-list 'compilation-error-regexp-alist 'c-sanitizer))
+
+(defun my/c-make (target)
+  "Run a C build or check from the nearest Makefile's directory."
+  (interactive
+   (list (completing-read "Make target: "
+                          '("check-sanitize" "run-sanitize" "check"
+                            "build-debug" "build-release" "compile-commands")
+                          nil t nil nil "check-sanitize")))
+  (let ((default-directory
+         (or (locate-dominating-file default-directory "Makefile")
+             (user-error "No Makefile found above this buffer's directory"))))
+    (compile (concat "make " (shell-quote-argument target)))))
 
 ;; history
 
@@ -213,7 +254,8 @@
 
 (use-package markdown-mode
   :mode ("README\\.md\\'" . gfm-mode)
-  :init (setq markdown-command "multimarkdown")
+  :init (setq markdown-command "multimarkdown"
+              markdown-indent-on-enter nil)
   :bind (:map markdown-mode-map
               ("C-c C-e" . markdown-do)))
 
@@ -286,7 +328,7 @@
   (org-latex-compiler "xelatex"))
 
 (use-package olivetti
-  :hook (org-mode . olivetti-mode)
+  :hook ((org-mode markdown-mode) . olivetti-mode)
   :custom
   (olivetti-body-width 100))
 
@@ -402,21 +444,14 @@ compiler, pkg-config, and the Enchant development files are available."
 (add-to-list 'major-mode-remap-alist
              '(c-mode . c-ts-mode))
 
-(defun my/c-disable-electric-indent ()
-  "Use manual C indentation with four-space Linux/K&R style."
-  (require 'eglot)
-  (electric-indent-local-mode -1)
-  ;; Eglot's on-type formatting is independent of Electric Indent.
-  (setq-local eglot-ignored-server-capabilities
-              (cons :documentOnTypeFormattingProvider
-                    (remq :documentOnTypeFormattingProvider
-                          eglot-ignored-server-capabilities)))
+(defun my/c-indent-style ()
+  "Use four-space Linux/K&R style for manual C indentation."
   (c-ts-mode-set-style 'linux)
   (setq-local c-ts-indent-offset 4
               indent-tabs-mode nil
               tab-width 4))
 
-(add-hook 'c-ts-mode-hook #'my/c-disable-electric-indent)
+(add-hook 'c-ts-mode-hook #'my/c-indent-style)
 
 (add-to-list 'auto-mode-alist
              '("\\.rs\\'" . rust-ts-mode))
@@ -456,6 +491,9 @@ compiler, pkg-config, and the Enchant development files are available."
 (global-set-key (kbd "C-h .") #'eldoc) ;; Bind manual call to C-h .
 
 (with-eval-after-load 'eglot
+  ;; Request formatting explicitly with `eglot-format-buffer'.
+  (add-to-list 'eglot-ignored-server-capabilities :documentOnTypeFormattingProvider)
+  (add-to-list 'eglot-ignored-server-capabilities :willSaveWaitUntil)
   (add-to-list 'eglot-server-programs
                '((svelte-ts-mode :language-id "svelte")
                  . ("svelteserver" "--stdio")))
@@ -500,3 +538,10 @@ compiler, pkg-config, and the Enchant development files are available."
       auto-revert-verbose nil)
 
 (load custom-file 'noerror 'nomessage)
+
+(global-set-key (kbd "C-x C-b") #'switch-to-buffer)
+
+(global-set-key (kbd "C-x w h") 'windmove-left)
+(global-set-key (kbd "C-x w l") 'windmove-right)
+(global-set-key (kbd "C-x w j") 'windmove-down)
+(global-set-key (kbd "C-x w k") 'windmove-up)
