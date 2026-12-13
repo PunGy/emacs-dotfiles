@@ -96,12 +96,6 @@
 
 (editorconfig-mode 1)
 
-(use-package diff-hl
-  :ensure t
-  :config
-  (global-diff-hl-mode)
-  (diff-hl-flydiff-mode 1))
-
 (add-hook 'prog-mode-hook
           (lambda ()
             (setq-local truncate-lines t)))
@@ -163,7 +157,7 @@
 
 (defconst my/package-list
   '((org . "9.8")
-    auctex consult corfu denote jinx kotlin-mode magit marginalia markdown-mode
+    auctex consult corfu denote diff-hl jinx kotlin-mode magit marginalia markdown-mode
     olivetti orderless org-fragtog pdf-tools rescript-mode reverse-im vertico exec-path-from-shell)
   "Packages that must be installed for this configuration.")
 
@@ -231,6 +225,11 @@
 (use-package exec-path-from-shell
   :init
   (exec-path-from-shell-initialize))
+
+(use-package diff-hl
+  :config
+  (global-diff-hl-mode)
+  (diff-hl-flydiff-mode 1))
 
 ;; Notes and documents
 
@@ -391,7 +390,8 @@ compiler, pkg-config, and the Enchant development files are available."
 ;; ETC
 
 (use-package kdl-ts-mode
-  :vc (:url "https://github.com/dataphract/kdl-ts-mode")
+  ;; The tagged 0.1 revision uses queries incompatible with current grammars.
+  :vc (:url "https://github.com/dataphract/kdl-ts-mode" :rev :newest)
   :mode "\\.kdl\\'")
 
 (use-package rescript-ts-mode
@@ -416,6 +416,9 @@ compiler, pkg-config, and the Enchant development files are available."
 (setq treesit-language-source-alist
       '((c
          "https://github.com/tree-sitter/tree-sitter-c")
+        ;; c-ts-mode also loads the C++ queries.
+        (cpp
+         "https://github.com/tree-sitter/tree-sitter-cpp")
         (rust
          "https://github.com/tree-sitter/tree-sitter-rust")
         (svelte
@@ -438,8 +441,24 @@ compiler, pkg-config, and the Enchant development files are available."
 	 "https://github.com/rescript-lang/tree-sitter-rescript")
 	(go
 	 "https://github.com/tree-sitter/tree-sitter-go")
+        (gomod
+         "https://github.com/camdencheek/tree-sitter-go-mod")
 	(kdl
 	 "https://github.com/tree-sitter-grammars/tree-sitter-kdl")))
+
+(defun my/install-tree-sitter-grammars (&optional rebuild)
+  "Install missing configured grammars for this machine.
+With prefix argument REBUILD, rebuild even grammars already available."
+  (interactive "P")
+  (require 'treesit)
+  (unless (treesit-available-p)
+    (user-error "This Emacs was built without tree-sitter support"))
+  (dolist (entry treesit-language-source-alist)
+    (let ((language (car entry)))
+      (when (or rebuild (not (treesit-language-available-p language)))
+        (treesit-install-language-grammar language)
+        (unless (treesit-language-available-p language)
+          (error "Grammar %s did not install successfully" language))))))
 
 (add-to-list 'major-mode-remap-alist
              '(c-mode . c-ts-mode))
@@ -471,6 +490,9 @@ compiler, pkg-config, and the Enchant development files are available."
 		go-ts-mode-hook))
   (add-hook hook #'eglot-ensure))
 
+(with-eval-after-load 'project
+  (add-to-list 'project-vc-extra-root-markers ".project"))
+
 ;;; Eglot
 
 (setq eglot-send-changes-idle-time 0.5) ; Default is 0.5, set higher (e.g., 1.0) if typing feels sluggish
@@ -480,7 +502,8 @@ compiler, pkg-config, and the Enchant development files are available."
 ;; each affected line instead of relying only on subtle underlines/tooltips.
 (setq flymake-show-diagnostics-at-end-of-line nil)
 (defun toogle-line-diagnostics ()
-  interactive
+  "Toggle concise Flymake diagnostics at the end of each line."
+  (interactive)
   (setq flymake-show-diagnostics-at-end-of-line
 	(if flymake-show-diagnostics-at-end-of-line
 	    nil
